@@ -428,13 +428,20 @@ namespace NewAvalonia.FlowEditor
             _propertyPanel.Children.Add(new TextBlock 
             { 
                 Text = $"节点类型: {node.Name}", 
-                FontWeight = Avalonia.Media.FontWeight.Bold 
+                FontWeight = Avalonia.Media.FontWeight.Bold,
+                Foreground = Brushes.White,
+                Margin = new Thickness(0, 0, 0, 6)
             });
             
             // 添加参数编辑控件
             foreach (var param in node.Parameters)
             {
-                var label = new TextBlock { Text = param.Key };
+                var label = new TextBlock 
+                { 
+                    Text = param.Key,
+                    Foreground = Brushes.White,
+                    Margin = new Thickness(0, 4, 0, 0)
+                };
                 var input = CreateParameterInput(param.Key, param.Value);
                 
                 _propertyPanel.Children.Add(label);
@@ -501,6 +508,9 @@ namespace NewAvalonia.FlowEditor
 
         private Control CreateParameterInput(string paramName, object paramValue)
         {
+            var inputBackground = new SolidColorBrush(Color.Parse("#3A3A3A"));
+            var borderBrush = new SolidColorBrush(Color.Parse("#5A5A5A"));
+
             if (paramValue is int intValue)
             {
                 var numericUpDown = new NumericUpDown
@@ -508,7 +518,10 @@ namespace NewAvalonia.FlowEditor
                     Value = intValue,
                     Minimum = 1,
                     Maximum = 19,
-                    Width = 100
+                    Width = 100,
+                    Foreground = Brushes.White,
+                    Background = inputBackground,
+                    BorderBrush = borderBrush
                 };
                 return numericUpDown;
             }
@@ -518,12 +531,22 @@ namespace NewAvalonia.FlowEditor
                 {
                     Text = doubleValue.ToString(),
                     Width = 100,
-                    Watermark = "数值"
+                    Watermark = "数值",
+                    Foreground = Brushes.White,
+                    Background = inputBackground,
+                    BorderBrush = borderBrush
                 };
                 return textBox;
             }
             
-            return new TextBox { Text = paramValue.ToString(), Width = 100 };
+            return new TextBox 
+            { 
+                Text = paramValue.ToString(), 
+                Width = 100,
+                Foreground = Brushes.White,
+                Background = inputBackground,
+                BorderBrush = borderBrush
+            };
         }
 
         private static Point GetNodeCenter(Border control)

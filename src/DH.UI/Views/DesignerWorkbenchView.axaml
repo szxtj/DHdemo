@@ -62,8 +62,8 @@
                                             Background="#3C3C3C" Foreground="White" BorderBrush="#555555"/>
                                     <Button Name="btnAddDisplayControl" Content="📊 显示屏" Margin="0,1" Padding="8,5" HorizontalAlignment="Stretch" 
                                             Background="#3C3C3C" Foreground="White" BorderBrush="#555555"/>
-                                    <Button Name="btnAddDisplayControl2" Content="🖥️ 显示屏2" Margin="0,1" Padding="8,5" HorizontalAlignment="Stretch" 
-                                            Background="#3C3C3C" Foreground="White" BorderBrush="#555555"/>
+                                        <Button Name="btnAddDisplayControl2" Content="🖥️ 显示屏2" Margin="0,1" Padding="8,5" HorizontalAlignment="Stretch" 
+                                            Background="#3C3C3C" Foreground="White" BorderBrush="#555555" IsVisible="False"/>
                                 </StackPanel>
                             </Border>
                             
@@ -218,7 +218,7 @@
                         <StackPanel Spacing="8">
                             <TextBlock Text="设计器：界面搭建全流程" FontWeight="Bold" FontSize="18"/>
                             <TextBlock Text="控件库" FontWeight="Bold"/>
-                            <TextBlock Text="基础控件：按钮、标签、文本框、复选框、组合框、显示屏、显示屏2。" TextWrapping="Wrap"/>
+                            <TextBlock Text="基础控件：按钮、标签、文本框、复选框、组合框、显示屏。" TextWrapping="Wrap"/>
                             <TextBlock Text="高级控件：OxyPlot 正弦波、SkiaSharp 正弦波、模拟信号源 (CPU)、GPU 模拟信号 (GL)、模拟 TCP 方波 (CPU/GPU)、实测 TCP 波形。" TextWrapping="Wrap"/>
                             <TextBlock Text="拖拽与布局" FontWeight="Bold"/>
                             <TextBlock Text="· 在控件库点击按钮，即可在画布当前视口生成对应控件；拖动控件即可微调位置。" TextWrapping="Wrap"/>

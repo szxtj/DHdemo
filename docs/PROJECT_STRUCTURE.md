@@ -40,6 +40,11 @@
   - `Mock\`：模拟驱动与测试用例。
   - `Tcpdriver\`：TCP 驱动实现细节。
 
+- `\src\DH.UI\` (`NewAvalonia`)：流程编排/GUI 设计器（Avalonia）。
+  - `Views\DesignerWorkbenchView.axaml`：核心 GUI 设计工作台（可嵌入其它应用）。
+  - `MainWindow.axaml`：独立运行时的窗口外壳，内部托管上述工作台。
+  - `AlgorithmModule\`、`FlowEditor\` 等：算法模块、流程节点与运行逻辑。
+
 - `\src\DH.Display\`：显示层（绘图与实时显示组件）。
   - `Realtime\`：实时绘图相关类型与工具。
 

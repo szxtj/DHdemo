@@ -8,6 +8,7 @@
     xmlns:local="clr-namespace:DH.Client.App.Controls" 
     xmlns:views="using:DH.Client.App.Views"
     xmlns:ap="clr-namespace:Avalonia.Controls.Primitives;assembly=Avalonia.Controls"
+    xmlns:dhui="using:NewAvalonia.Views"
     xmlns:converters="clr-namespace:DH.Client.App.Converters"
     x:Class="DH.Client.App.Views.MainWindow" 
     x:DataType="vm:MainWindowViewModel" 
@@ -203,6 +204,9 @@
         </TabItem>
         <TabItem Header="TDMS查看">
             <views:TdmsViewerView SelectedFile="{Binding SelectedTdmsFile}" SelectedDeviceId="{Binding SelectedDeviceId}" OnlineChannelManager="{Binding OnlineChannelManager}"/>
+        </TabItem>
+        <TabItem Header="GUI设计">
+            <dhui:DesignerWorkbenchView/>
         </TabItem>
     </TabControl>
 </Window>

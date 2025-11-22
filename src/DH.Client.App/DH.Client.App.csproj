@@ -33,6 +33,7 @@
     <ProjectReference Include="..\DH.Display\DH.Display.csproj" />
     <ProjectReference Include="..\DH.Configmanage\DH.Configmanage.csproj" />
     <ProjectReference Include="..\DH.Driver\DH.Driver.csproj" />
+    <ProjectReference Include="..\DH.UI\NewAvalonia.csproj" />
   </ItemGroup>
 
   <!-- 移除对 CurveRenderer.cs 的排除，启用 OpenGL 渲染器编译 -->

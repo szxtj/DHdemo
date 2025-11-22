@@ -9,6 +9,16 @@ namespace DH.Client.App.Services.Storage
     internal static class TdmsNative
     {
         public const string DllName = "nilibddc.dll";
+        private static readonly string[] TdmsDependencyDlls =
+        {
+            "xerces-c_3_1_usi.dll",
+            "Uds.dll",
+            "usiPluginTDM.dll",
+            "uspTdms.dll",
+            "usiEx.dll",
+            "tdms_ebd.dll",
+            "dacasr.dll",
+        };
 
         public static bool IsAvailable { get; }
 
@@ -37,24 +47,37 @@ namespace DH.Client.App.Services.Storage
         private static void TryPreload()
         {
             // 统一 ddc 路径与依赖查找目录（方法级可见）
-            var ddcBin = @"D:\DH2\tdms\TDM C DLL[官方源文件]\dev\bin\64-bit";
+            var repoRoot = FindRepoRoot();
+            var ddcBin = ResolveDdcBin(repoRoot);
             var dirs = new[]
             {
-                ddcBin,
+                ddcBin ?? string.Empty,
                 AppContext.BaseDirectory,
                 Environment.CurrentDirectory,
-                FindRepoRoot() ?? string.Empty
+                repoRoot ?? string.Empty
             };
+
+            if (!string.IsNullOrWhiteSpace(ddcBin))
+            {
+                EnsureLocalNativeFiles(ddcBin);
+            }
+            else
+            {
+                Console.WriteLine("[TDMS] Warn: 未找到 TDMS DLL 目录，可设置 TDMS_DLL_DIR 环境变量指向 nilibddc.dll 所在路径。");
+            }
             try
             {
                 // 优先使用用户指定的 64 位 nilibddc.dll 目录
                 try
                 {
-                    SetDllDirectory(ddcBin);
-                    AddDllDirectory(ddcBin);
-                    Console.WriteLine($"[TDMS] SetDllDirectory (ddc): {ddcBin}");
-                    var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-                    Environment.SetEnvironmentVariable("PATH", ddcBin + ";" + path);
+                    if (!string.IsNullOrWhiteSpace(ddcBin))
+                    {
+                        SetDllDirectory(ddcBin);
+                        AddDllDirectory(ddcBin);
+                        Console.WriteLine($"[TDMS] SetDllDirectory (ddc): {ddcBin}");
+                        var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+                        Environment.SetEnvironmentVariable("PATH", ddcBin + ";" + path);
+                    }
                 }
                 catch { }
             
@@ -66,7 +89,6 @@ namespace DH.Client.App.Services.Storage
                         Console.WriteLine($"[TDMS] AddDllDirectory: {AppContext.BaseDirectory}");
                         try { AddDllDirectory(AppContext.BaseDirectory); } catch { }
                     }
-                    var repoRoot = FindRepoRoot();
                     if (!string.IsNullOrWhiteSpace(repoRoot))
                     {
                         Console.WriteLine($"[TDMS] AddDllDirectory: {repoRoot}");
@@ -259,16 +281,7 @@ namespace DH.Client.App.Services.Storage
             }
 
             // 预加载 USI 依赖链
-            var deps = new[] {
-                "xerces-c_3_1_usi.dll",
-                "Uds.dll",
-                "usiPluginTDM.dll",
-                "uspTdms.dll",
-                "usiEx.dll",
-                "tdms_ebd.dll",
-                "dacasr.dll",
-            };
-            foreach (var dep in deps)
+            foreach (var dep in TdmsDependencyDlls)
             {
                 bool loaded = false;
                 foreach (var d in dirs)
@@ -289,13 +302,12 @@ namespace DH.Client.App.Services.Storage
             }
 
             // 加载主库 nilibddc.dll（首选指定目录）
-            var repoCandidate = FindRepoRoot();
             var candidates = new[]
             {
-                Path.Combine(ddcBin, DllName),
+                !string.IsNullOrWhiteSpace(ddcBin) ? Path.Combine(ddcBin, DllName) : null,
                 Path.Combine(AppContext.BaseDirectory, DllName),
                 Path.Combine(Environment.CurrentDirectory, DllName),
-                repoCandidate != null ? Path.Combine(repoCandidate, DllName) : null
+                repoRoot != null ? Path.Combine(repoRoot, DllName) : null
             };
             foreach (var c in candidates)
             {
@@ -320,6 +332,39 @@ namespace DH.Client.App.Services.Storage
                 {
                     Console.WriteLine("[TDMS] Preload failed: " + ex.Message);
                 }
+            }
+        }
+
+        private static string? ResolveDdcBin(string? repoRoot)
+        {
+            var env = Environment.GetEnvironmentVariable("TDMS_DLL_DIR");
+            if (!string.IsNullOrWhiteSpace(env) && Directory.Exists(env)) return env;
+
+            if (!string.IsNullOrWhiteSpace(repoRoot))
+            {
+                var repoCandidate = Path.Combine(repoRoot, "tdms", "TDM C DLL[官方源文件]", "dev", "bin", "64-bit");
+                if (Directory.Exists(repoCandidate)) return repoCandidate;
+            }
+
+            var legacyPath = @"D:\DH2\tdms\TDM C DLL[官方源文件]\dev\bin\64-bit";
+            if (Directory.Exists(legacyPath)) return legacyPath;
+
+            return null;
+        }
+
+        private static void EnsureLocalNativeFiles(string sourceDir)
+        {
+            try
+            {
+                foreach (var dep in TdmsDependencyDlls)
+                {
+                    TryCopyIfExists(Path.Combine(sourceDir, dep), Path.Combine(AppContext.BaseDirectory, dep));
+                }
+                TryCopyIfExists(Path.Combine(sourceDir, DllName), Path.Combine(AppContext.BaseDirectory, DllName));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[TDMS] EnsureLocalNativeFiles failed: " + ex.Message);
             }
         }
 

@@ -82,3 +82,5 @@ _ReSharper*/
 # Keep build scripts in build/ but ignore transient artifacts inside
 build/**/bin/
 build/**/obj/
+
+data

@@ -9,6 +9,7 @@
     xmlns:views="using:DH.Client.App.Views"
     xmlns:ap="clr-namespace:Avalonia.Controls.Primitives;assembly=Avalonia.Controls"
     xmlns:dhui="using:NewAvalonia.Views"
+    xmlns:dhc="using:NewAvalonia.Controls"
     xmlns:converters="clr-namespace:DH.Client.App.Converters"
     x:Class="DH.Client.App.Views.MainWindow" 
     x:DataType="vm:MainWindowViewModel" 
@@ -135,16 +136,9 @@
 				</ScrollViewer>
 			</StackPanel>
 		</TabItem>
-		<TabItem Header="算法配置">
-			<StackPanel Margin="10" Spacing="6">
-				<TextBlock Text="内置算法：MovingAverage"/>
-				<StackPanel Orientation="Horizontal" Spacing="8">
-					<TextBlock Text="窗口"/>
-					<NumericUpDown Minimum="1" Maximum="256" Value="{Binding MaWindow}"/>
-					<Button Content="应用" Command="{Binding ApplyAlgoCommand}"/>
-				</StackPanel>
-			</StackPanel>
-		</TabItem>
+        <TabItem Header="算法配置">
+            <dhc:SimplifiedWaveformDisplay Margin="10"/>
+        </TabItem>
         <TabItem Header="结果显示">
             <Grid>
                 <Grid.RowDefinitions>

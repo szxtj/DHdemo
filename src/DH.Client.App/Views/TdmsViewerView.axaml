@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:DH.Client.App.ViewModels"
+             xmlns:local="clr-namespace:DH.Client.App.Controls"
+             x:Class="DH.Client.App.Views.TdmsViewerView"
+             x:DataType="vm:TdmsViewerViewModel"
+             mc:Ignorable="d">
+  <Grid RowDefinitions="Auto,*" ColumnDefinitions="*">
+    <Grid Grid.Row="0" Margin="10">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="250"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+
+      <TextBlock Grid.Row="0" Grid.Column="0" Text="文件:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <Button Grid.Row="0" Grid.Column="1" Content="选择文件" Click="OnPickFileClicked" Padding="12,6" Margin="0,0,12,0"/>
+      <TextBlock Grid.Row="0" Grid.Column="2" Text="通道:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <ComboBox Grid.Row="0" Grid.Column="3" Width="250" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}"/>
+      <!-- 图例下拉 -->
+      <TextBlock Grid.Row="0" Grid.Column="4" Text="图例:" VerticalAlignment="Center" Margin="12,0,6,0"/>
+      <ToggleButton Grid.Row="0" Grid.Column="5" x:Name="LegendToggle" Content="图例 ▼" Padding="12,6"/>
+      <Popup PlacementTarget="{Binding #LegendToggle}" Placement="Bottom" IsOpen="{Binding #LegendToggle.IsChecked, Mode=TwoWay}" IsLightDismissEnabled="True">
+        <Border Background="#202020" CornerRadius="6" Padding="8" Opacity="0.95">
+          <StackPanel Spacing="8">
+            <DockPanel LastChildFill="True">
+              <StackPanel Orientation="Horizontal" Spacing="6" DockPanel.Dock="Right">
+                <Button Content="全选" Command="{Binding SelectAllChannelsCommand}" Padding="8,4"/>
+                <Button Content="全不选" Command="{Binding DeselectAllChannelsCommand}" Padding="8,4"/>
+                <Button Content="反选" Command="{Binding InvertSelectionCommand}" Padding="8,4"/>
+              </StackPanel>
+              <TextBox Watermark="搜索通道" Text="{Binding LegendFilterText}" MinWidth="180"/>
+            </DockPanel>
+            <ScrollViewer MaxHeight="300" MaxWidth="600">
+              <ItemsControl ItemsSource="{Binding FilteredLegendItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <CheckBox IsChecked="{Binding IsVisible, Mode=TwoWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Border Width="12" Height="12" Background="{Binding Brush}" CornerRadius="2"/>
+                      <TextBlock Text="{Binding Name}" Foreground="White"/>
+                    </StackPanel>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+      </Popup>
+      <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal" Spacing="8" Margin="0,8,0,10">
+        <Button Content="绘制" Command="{Binding PlotSelectedChannelCommand}" Padding="12,6"/>
+        <Button Content="叠加绘制" Command="{Binding PlotOverlayChannelsCommand}" Padding="12,6"/>
+        <Button Content="重置视图" Click="OnResetViewClicked" Padding="12,6"/>
+        <!-- 跳转至末端按钮（→| 图标） -->
+        <Button Content="→| 跳转至末端" Click="OnJumpToEndClicked" Padding="12,6"/>
+        <!-- 跳转进度指示器 -->
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="跳转状态:" VerticalAlignment="Center"/>
+          <ProgressBar Width="160" Minimum="0" Maximum="100" Value="{Binding JumpProgress}" IsVisible="{Binding IsJumping}"/>
+        </StackPanel>
+      </StackPanel>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="0,0,0,0">
+        <TextBlock Text="文件:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <TextBlock Grid.Column="1" Text="{Binding SelectedFile}" TextWrapping="NoWrap" VerticalAlignment="Center" ToolTip.Tip="{Binding SelectedFile}"/>
+      </Grid>
+    </Grid>
+
+    <!-- 曲线视图（图例改为顶部下拉，不再使用浮层） -->
+    <Grid Grid.Row="1">
+      <local:SkiaMultiChannelView x:Name="TdmsCurveView"/>
+    </Grid>
+  </Grid>
+</UserControl>

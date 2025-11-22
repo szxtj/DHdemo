@@ -1,0 +1,84 @@
+# ---------------------------------------------
+# Global ignore file for DH solution
+# Covers .NET build outputs, IDE state, temp data
+# ---------------------------------------------
+
+# Build artifacts (dotnet / MSBuild)
+**/bin/
+**/obj/
+**/artifacts/
+**/TestResults/
+
+# Visual Studio / VS Code / JetBrains state
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# NuGet / packaging
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+project.lock.json
+project.fragment.lock.json
+artifacts/nuget/
+
+# Logs / diagnostics / caches
+*.log
+*.tlog
+*.etl
+*.cache
+*.dbmdl
+*.opendb
+*.VC.db
+
+# OS-generated files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Python / scripts (if any helper tools run)
+__pycache__/
+*.pyc
+
+# Tooling outputs
+*.coverage
+*.coveragexml
+*.codecoverage
+*.lcov
+*.report.xml
+
+# Rider / ReSharper
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.rsuser
+
+# Local environment overrides
+*.local.json
+*.env
+.env*
+
+# Temporary archives / dumps
+*.zip
+*.7z
+*.gz
+*.tgz
+*.bak
+*.tmp
+
+# Avalonia designer cache
+**/obj/**/Avalonia/
+
+# TDMS runtime copies (generated at run, original sources tracked elsewhere)
+**/bin/**/DataModels/
+**/bin/**/Shared/
+**/bin/**/DataModels_NI/
+
+# Keep build scripts in build/ but ignore transient artifacts inside
+build/**/bin/
+build/**/obj/

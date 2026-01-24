@@ -35,47 +35,7 @@
     <ProjectReference Include="..\DH.Driver\DH.Driver.csproj" />
     <ProjectReference Include="..\DH.UI\NewAvalonia.csproj" />
     <ProjectReference Include="..\DH.PluginHost\DH.PluginHost.csproj" />
-
-    <!-- Build the sample plugin but don't reference it at runtime; we load it via Plugins/ folder -->
-    <ProjectReference Include="..\DH.SamplePlugin\DH.SamplePlugin.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
-    <!-- GUI Designer plugin (migrated from legacy MainWindow tab) -->
-    <ProjectReference Include="..\DH.GuiDesignerPlugin\DH.GuiDesignerPlugin.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
-
-
-  <Target Name="CopySamplePluginToOutput" AfterTargets="Build">
-    <PropertyGroup>
-      <SamplePluginOutDir>$(MSBuildProjectDirectory)\..\DH.SamplePlugin\bin\$(Configuration)\net8.0\</SamplePluginOutDir>
-      <PluginDestDir>$(OutDir)Plugins\DH.SamplePlugin\</PluginDestDir>
-    </PropertyGroup>
-
-    <MakeDir Directories="$(PluginDestDir)" />
-
-    <ItemGroup>
-      <_SamplePluginFiles Include="$(SamplePluginOutDir)DH.SamplePlugin.dll" />
-      <_SamplePluginFiles Include="$(SamplePluginOutDir)DH.SamplePlugin.pdb" Condition="Exists('$(SamplePluginOutDir)DH.SamplePlugin.pdb')" />
-      <_SamplePluginFiles Include="$(SamplePluginOutDir)plugin.json" />
-    </ItemGroup>
-
-    <Copy SourceFiles="@(_SamplePluginFiles)" DestinationFolder="$(PluginDestDir)" SkipUnchangedFiles="true" />
-  </Target>
-
-  <Target Name="CopyGuiDesignerPluginToOutput" AfterTargets="Build">
-    <PropertyGroup>
-      <GuiDesignerPluginOutDir>$(MSBuildProjectDirectory)\..\DH.GuiDesignerPlugin\bin\$(Configuration)\net8.0\</GuiDesignerPluginOutDir>
-      <GuiDesignerPluginDestDir>$(OutDir)Plugins\DH.GuiDesignerPlugin\</GuiDesignerPluginDestDir>
-    </PropertyGroup>
-
-    <MakeDir Directories="$(GuiDesignerPluginDestDir)" />
-
-    <ItemGroup>
-      <_GuiDesignerPluginFiles Include="$(GuiDesignerPluginOutDir)DH.GuiDesignerPlugin.dll" />
-      <_GuiDesignerPluginFiles Include="$(GuiDesignerPluginOutDir)DH.GuiDesignerPlugin.pdb" Condition="Exists('$(GuiDesignerPluginOutDir)DH.GuiDesignerPlugin.pdb')" />
-      <_GuiDesignerPluginFiles Include="$(GuiDesignerPluginOutDir)plugin.json" />
-    </ItemGroup>
-
-    <Copy SourceFiles="@(_GuiDesignerPluginFiles)" DestinationFolder="$(GuiDesignerPluginDestDir)" SkipUnchangedFiles="true" />
-  </Target>
 
   <!-- 移除对 CurveRenderer.cs 的排除，启用 OpenGL 渲染器编译 -->
   <!-- 原配置 <ItemGroup><Compile Remove="controls\CurveRenderer.cs" /></ItemGroup> 已删除 -->

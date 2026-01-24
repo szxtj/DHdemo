@@ -16,24 +16,4 @@
     <ProjectReference Include="src\DH.Client.App\DH.Client.App.csproj" />
   </ItemGroup>
 
-  <Target Name="CopyPluginsToAppHostOutput" AfterTargets="Build">
-    <PropertyGroup>
-      <ClientOutDir>$(MSBuildProjectDirectory)\src\DH.Client.App\bin\$(Configuration)\net8.0\</ClientOutDir>
-      <ClientPluginsDir>$(ClientOutDir)Plugins\</ClientPluginsDir>
-      <AppHostPluginsDir>$(OutDir)Plugins\</AppHostPluginsDir>
-    </PropertyGroup>
-
-    <ItemGroup Condition="Exists('$(ClientPluginsDir)')">
-      <_ClientPluginFiles Include="$(ClientPluginsDir)**\*.*" />
-    </ItemGroup>
-
-    <MakeDir Directories="$(AppHostPluginsDir)" Condition="'@(_ClientPluginFiles)' != ''" />
-
-    <Copy
-      SourceFiles="@(_ClientPluginFiles)"
-      DestinationFiles="@(_ClientPluginFiles->'$(AppHostPluginsDir)%(RecursiveDir)%(Filename)%(Extension)')"
-      SkipUnchangedFiles="true"
-      Condition="'@(_ClientPluginFiles)' != ''" />
-  </Target>
-
 </Project>

@@ -14,21 +14,64 @@
     <vm:WorkbenchWindowViewModel />
   </Design.DataContext>
 
-  <DockPanel>
+  <Grid>
+  <DockPanel x:Name="MainContent">
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="文件">
         <MenuItem Header="打开旧版主窗口" Command="{Binding OpenLegacyMainWindowCommand}" />
         <MenuItem Header="退出" Command="{Binding ExitCommand}" />
       </MenuItem>
+      <MenuItem Header="视图">
+        <MenuItem Header="插件面板" IsChecked="{Binding IsPluginPanelVisible}" Command="{Binding TogglePluginPanelCommand}" />
+      </MenuItem>
       <MenuItem Header="插件">
+        <MenuItem Header="从文件夹安装..." Click="OnInstallFromFolderClick" />
+        <MenuItem Header="从 Zip 安装..." Click="OnInstallFromZipClick" />
+        <MenuItem Header="打开插件目录" Click="OnOpenPluginsFolderClick" />
+        <Separator />
         <MenuItem Header="重新加载插件" Command="{Binding ReloadPluginsCommand}" />
       </MenuItem>
     </Menu>
 
-    <Grid ColumnDefinitions="260,*" RowDefinitions="*,Auto">
-      <Border Grid.Row="0" Grid.Column="0" BorderBrush="#333" BorderThickness="0,0,1,0">
+    <Grid RowDefinitions="*,Auto">
+      <Grid Grid.Row="0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="{Binding PluginPanelWidth}" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+      <Border Grid.Row="0" Grid.Column="0" BorderBrush="#333" BorderThickness="0,0,1,0" IsVisible="{Binding IsPluginPanelVisible}">
         <StackPanel>
-          <TextBlock Text="插件视图" Margin="12,12,12,6" FontSize="16" FontWeight="Bold" />
+          <TextBlock Text="插件" Margin="12,12,12,6" FontSize="16" FontWeight="Bold" />
+
+          <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Plugins}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="wvm:PluginItemVm">
+                  <Border Margin="10,6" Padding="8" BorderBrush="#2c2c2c" BorderThickness="1" CornerRadius="6">
+                    <DockPanel LastChildFill="True">
+                      <StackPanel DockPanel.Dock="Right" Spacing="6" VerticalAlignment="Center">
+                        <CheckBox
+                          IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                          Content="启用"
+                          Click="OnPluginEnabledClick" />
+                        <Button Content="卸载" Command="{Binding UninstallCommand}" />
+                      </StackPanel>
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Id}" Opacity="0.7" FontSize="12" />
+                        <TextBlock Text="{Binding Version}" Opacity="0.6" FontSize="11" />
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <Border Height="1" Margin="12,10" Background="#333" />
+
+          <TextBlock Text="插件视图" Margin="12,0,12,6" FontSize="16" FontWeight="Bold" />
           <ListBox ItemsSource="{Binding Views}" SelectedItem="{Binding SelectedView}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="wvm:ViewItemVm">
@@ -55,10 +98,21 @@
           </DataTemplate>
         </TabControl.ContentTemplate>
       </TabControl>
+      </Grid>
 
       <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#1e1e1e" Padding="10,6">
         <TextBlock Text="{Binding StatusText}" Foreground="#ddd" />
       </Border>
     </Grid>
   </DockPanel>
+
+  <Border IsVisible="{Binding IsBusy}" Background="#80000000" ZIndex="999" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+    <Border Background="#2b2b2b" Padding="22" CornerRadius="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="10" Width="360">
+        <TextBlock Text="{Binding BusyText}" FontSize="16" FontWeight="SemiBold" Foreground="#fff" TextWrapping="Wrap" />
+        <ProgressBar IsIndeterminate="True" Height="6" />
+      </StackPanel>
+    </Border>
+  </Border>
+  </Grid>
 </Window>

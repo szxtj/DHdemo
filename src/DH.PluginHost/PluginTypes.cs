@@ -11,6 +11,12 @@ public sealed record LoadedPlugin(
     IReadOnlyList<CommandContribution> Commands
 );
 
+public sealed record DiscoveredPlugin(
+    string PluginDir,
+    PluginManifest Manifest,
+    bool IsEnabled
+);
+
 internal sealed class PluginContext(string pluginId, IServiceProvider services) : IPluginContext
 {
     public string PluginId { get; } = pluginId;

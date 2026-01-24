@@ -1,0 +1,7 @@
+{
+  "id": "DH.SamplePlugin",
+  "name": "Sample Plugin",
+  "version": "0.1.0",
+  "entryAssembly": "DH.SamplePlugin.dll",
+  "entryType": "DH.SamplePlugin.SamplePlugin"
+}

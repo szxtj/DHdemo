@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DH.Extensibility\DH.Extensibility.csproj" />
+    <!-- Reuse the existing designer implementation from DH.UI (assembly: NewAvalonia) -->
+    <ProjectReference Include="..\DH.UI\NewAvalonia.csproj" />
+
+    <PackageReference Include="Avalonia" Version="11.3.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="plugin.json" CopyToOutputDirectory="Always" />
+  </ItemGroup>
+</Project>

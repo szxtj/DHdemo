@@ -1,0 +1,7 @@
+{
+  "id": "DH.GuiDesignerPlugin",
+  "name": "GUI Designer Plugin",
+  "version": "0.1.0",
+  "entryAssembly": "DH.GuiDesignerPlugin.dll",
+  "entryType": "DH.GuiDesignerPlugin.GuiDesignerPlugin"
+}

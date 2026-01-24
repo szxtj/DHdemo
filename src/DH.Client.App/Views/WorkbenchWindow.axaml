@@ -1,0 +1,64 @@
+<Window xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:vm="using:DH.Client.App.ViewModels"
+  xmlns:wvm="using:DH.Client.App.ViewModels.Workbench"
+  mc:Ignorable="d"
+  x:Class="DH.Client.App.Views.WorkbenchWindow"
+  x:DataType="vm:WorkbenchWindowViewModel"
+  Width="1100" Height="720"
+  Title="DH Workbench (Plugin POC)">
+
+  <Design.DataContext>
+    <vm:WorkbenchWindowViewModel />
+  </Design.DataContext>
+
+  <DockPanel>
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="文件">
+        <MenuItem Header="打开旧版主窗口" Command="{Binding OpenLegacyMainWindowCommand}" />
+        <MenuItem Header="退出" Command="{Binding ExitCommand}" />
+      </MenuItem>
+      <MenuItem Header="插件">
+        <MenuItem Header="重新加载插件" Command="{Binding ReloadPluginsCommand}" />
+      </MenuItem>
+    </Menu>
+
+    <Grid ColumnDefinitions="260,*" RowDefinitions="*,Auto">
+      <Border Grid.Row="0" Grid.Column="0" BorderBrush="#333" BorderThickness="0,0,1,0">
+        <StackPanel>
+          <TextBlock Text="插件视图" Margin="12,12,12,6" FontSize="16" FontWeight="Bold" />
+          <ListBox ItemsSource="{Binding Views}" SelectedItem="{Binding SelectedView}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="wvm:ViewItemVm">
+                <StackPanel Margin="10,6">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding SourcePluginId}" Opacity="0.7" FontSize="12" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <Button Content="打开选中视图" Margin="12" Command="{Binding OpenSelectedViewCommand}" />
+        </StackPanel>
+      </Border>
+
+      <TabControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding OpenTabs}" SelectedItem="{Binding SelectedTab}">
+        <TabControl.ItemTemplate>
+          <DataTemplate x:DataType="wvm:TabVm">
+            <TextBlock Text="{Binding Title}" />
+          </DataTemplate>
+        </TabControl.ItemTemplate>
+        <TabControl.ContentTemplate>
+          <DataTemplate x:DataType="wvm:TabVm">
+            <ContentControl Content="{Binding Content}" />
+          </DataTemplate>
+        </TabControl.ContentTemplate>
+      </TabControl>
+
+      <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#1e1e1e" Padding="10,6">
+        <TextBlock Text="{Binding StatusText}" Foreground="#ddd" />
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

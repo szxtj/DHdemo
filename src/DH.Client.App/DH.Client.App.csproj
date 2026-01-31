@@ -37,6 +37,26 @@
     <ProjectReference Include="..\DH.PluginHost\DH.PluginHost.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      TDMS/USI 原生依赖（官方 64-bit DLL）。
+      运行时 TdmsNative 会优先从应用目录加载这些 DLL；因此发布时必须随应用一起分发。
+    -->
+    <None Include="..\..\tdms\TDM C DLL[官方源文件]\dev\bin\64-bit\*.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+
+    <!--
+      USI DataModels：放到 DataModels_NI\USI，使 TdmsNative 在无 NI 安装的机器上也能镜像资源。
+    -->
+    <None Include="..\..\tdms\TDM C DLL[官方源文件]\dev\bin\64-bit\DataModels\USI\**\*">
+      <Link>DataModels_NI\USI\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+
   <!-- 移除对 CurveRenderer.cs 的排除，启用 OpenGL 渲染器编译 -->
   <!-- 原配置 <ItemGroup><Compile Remove="controls\CurveRenderer.cs" /></ItemGroup> 已删除 -->
 

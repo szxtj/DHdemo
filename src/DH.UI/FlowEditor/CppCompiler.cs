@@ -10,6 +10,65 @@ namespace NewAvalonia.FlowEditor
     /// </summary>
     public class CppCompiler
     {
+        private static string? ResolveBundledToolchainBinDir()
+        {
+            try
+            {
+                var env = Environment.GetEnvironmentVariable("DH_CPP_TOOLCHAIN_BIN");
+                if (!string.IsNullOrWhiteSpace(env) && Directory.Exists(env)) return env;
+
+                var baseDir = AppContext.BaseDirectory;
+                var candidates = new[]
+                {
+                    Path.Combine(baseDir, "Toolchains", "mingw64", "bin"),
+                    Path.Combine(baseDir, "toolchains", "mingw64", "bin"),
+                    Path.Combine(baseDir, "ThirdParty", "mingw64", "bin"),
+                    Path.Combine(baseDir, "third_party", "mingw64", "bin"),
+                };
+                foreach (var c in candidates)
+                {
+                    if (Directory.Exists(c)) return c;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static string ResolveCompilerExecutable(string compilerName)
+        {
+            try
+            {
+                if (string.Equals(compilerName, "g++", StringComparison.OrdinalIgnoreCase))
+                {
+                    var bin = ResolveBundledToolchainBinDir();
+                    if (!string.IsNullOrWhiteSpace(bin))
+                    {
+                        var exe = Path.Combine(bin, "g++.exe");
+                        if (File.Exists(exe)) return exe;
+                    }
+                }
+            }
+            catch { }
+            return compilerName;
+        }
+
+        private static void ApplyToolchainEnvironment(ProcessStartInfo startInfo)
+        {
+            try
+            {
+                var bin = ResolveBundledToolchainBinDir();
+                if (string.IsNullOrWhiteSpace(bin)) return;
+
+                var existing = startInfo.Environment.ContainsKey("PATH")
+                    ? startInfo.Environment["PATH"]
+                    : (Environment.GetEnvironmentVariable("PATH") ?? string.Empty);
+
+                if (existing?.IndexOf(bin, StringComparison.OrdinalIgnoreCase) >= 0) return;
+                startInfo.Environment["PATH"] = bin + ";" + existing;
+            }
+            catch { }
+        }
+
         /// <summary>
         /// 编译C++代码为动态库
         /// </summary>
@@ -34,14 +93,16 @@ namespace NewAvalonia.FlowEditor
                 // 创建编译命令（这里假使用g++，实际应用中可能需要检测可用的编译器）
                 var startInfo = new ProcessStartInfo
                 {
-                    FileName = "g++",
-                    Arguments = $"-shared -fPIC -O2 -m64 \"{cppSourcePath}\" -o \"{outputDllPath}\" -std=c++17",
+                    FileName = ResolveCompilerExecutable("g++"),
+                    // Windows 下不需要 -fPIC；同时尽量静态链接 libstdc++/libgcc，避免运行目标机缺少运行库 DLL
+                    Arguments = $"-shared -O2 -m64 -static-libgcc -static-libstdc++ \"{cppSourcePath}\" -o \"{outputDllPath}\" -std=c++17",
                     WorkingDirectory = sourceDir,
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     CreateNoWindow = true
                 };
+                ApplyToolchainEnvironment(startInfo);
 
                 using (var process = new Process { StartInfo = startInfo })
                 {
@@ -97,7 +158,7 @@ namespace NewAvalonia.FlowEditor
                 // 使用MSVC编译器编译（需要VS环境）
                 var startInfo = new ProcessStartInfo
                 {
-                    FileName = "cl",
+                    FileName = ResolveCompilerExecutable("cl"),
                     Arguments = $"/LD \"{cppSourcePath}\" /Fe:\"{outputDllPath}\" /EHsc /std:c++17 /arch:AVX2",
                     WorkingDirectory = sourceDir,
                     UseShellExecute = false,
@@ -105,6 +166,7 @@ namespace NewAvalonia.FlowEditor
                     RedirectStandardError = true,
                     CreateNoWindow = true
                 };
+                ApplyToolchainEnvironment(startInfo);
 
                 using (var process = new Process { StartInfo = startInfo })
                 {
@@ -173,16 +235,19 @@ namespace NewAvalonia.FlowEditor
             try
             {
                 Console.WriteLine($"正在检测编译器: {compilerName}");
+
+                var compilerExe = ResolveCompilerExecutable(compilerName);
                 
                 var startInfo = new ProcessStartInfo
                 {
-                    FileName = compilerName,
+                    FileName = compilerExe,
                     Arguments = compilerName == "cl" ? "/?" : "--version",
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     CreateNoWindow = true
                 };
+                ApplyToolchainEnvironment(startInfo);
 
                 using (var process = new Process { StartInfo = startInfo })
                 {

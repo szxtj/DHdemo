@@ -18,6 +18,10 @@ param(
   # Optional: bundle MinGW toolchain into publish output. See publish-windows.ps1
   [string]$ToolchainDir,
 
+  # Experimental: attempt to run on Windows 7 via compatibility layers.
+  # Passed through to publish-windows.ps1.
+  [switch]$Win7Compat,
+
   # Faster iteration:
   # -SkipPublish: don't run dotnet publish; package whatever is already in SourceDir
   # -UseExistingToolchain: if SourceDir/Toolchains/mingw64/bin/g++.exe exists, reuse it and don't require -ToolchainDir
@@ -51,6 +55,10 @@ if (-not $SkipPublish) {
     '-Runtime', $Runtime,
     '-OutDir', $SourceDir
   )
+
+  if ($Win7Compat) {
+    $publishArgs += @('-Win7Compat')
+  }
 
   if ($ToolchainDir) {
     $publishArgs += @('-ToolchainDir', $ToolchainDir)

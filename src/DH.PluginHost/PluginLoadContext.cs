@@ -7,6 +7,17 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 {
     private readonly AssemblyDependencyResolver _resolver;
 
+    // Assemblies that must be shared with the host (default) context.
+    // This avoids type-identity problems and prevents plugins from accidentally overriding
+    // host-provided UI/contracts with a bundled copy.
+    private static readonly HashSet<string> SharedAssemblies = new(StringComparer.Ordinal)
+    {
+        "DH.Extensibility",
+        "DH.Contracts",
+        "NewAvalonia",
+        "AlgorithmModule",
+    };
+
     public PluginLoadContext(string mainAssemblyPath)
         : base(isCollectible: true)
     {
@@ -15,11 +26,10 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
-        // Share DH.Extensibility from the host application to ensure type identity
-        if (assemblyName.Name == "DH.Extensibility")
-        {
-            return null; // Return null to use the default context's assembly
-        }
+        // Share a small set of host assemblies from the default context.
+        // Returning null lets the runtime resolve them from the default ALC.
+        if (assemblyName.Name is not null && SharedAssemblies.Contains(assemblyName.Name))
+            return null;
 
         var path = _resolver.ResolveAssemblyToPath(assemblyName);
         if (path is null)

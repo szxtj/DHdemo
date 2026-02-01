@@ -12,6 +12,11 @@ param(
   # Can be either the toolchain root (contains bin/g++.exe) or the bin directory itself.
   [string]$ToolchainDir,
 
+  # Experimental: attempt to run on Windows 7 via compatibility layers.
+  # Enables invariant globalization to avoid ICU data dependency failures.
+  # Trade-off: culture-specific collation/formatting becomes limited.
+  [switch]$Win7Compat,
+
   # If set, also create a portable zip next to the output folder
   [switch]$Zip
 )
@@ -44,6 +49,11 @@ $publishArgs = @(
   '/p:DebugType=None',
   '-o', $outPath
 )
+
+if ($Win7Compat) {
+  Write-Warning "Win7Compat enabled: publishing with InvariantGlobalization=true (experimental)."
+  $publishArgs += '/p:InvariantGlobalization=true'
+}
 
 Write-Host "dotnet $($publishArgs -join ' ')"
 dotnet @publishArgs | Out-Host

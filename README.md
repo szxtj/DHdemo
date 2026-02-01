@@ -61,6 +61,16 @@ DH 是一个基于 .NET 8 + Avalonia 的 Windows 桌面应用解决方案，核�
 dotnet run --project DH.AppHost
 ```
 
+说明：
+
+- Debug 下为了便于查看日志，入口程序是控制台子系统（会带终端输出）。
+- Release（安装包/发布）下入口程序是 Windows GUI 子系统（不弹终端窗口）。
+
+Release 版日志：
+
+- 程序仍会把关键日志写到本机用户目录：`%LocalAppData%\DH\logs\dh-*.log`
+- 如需临时关闭文件日志（例如排除文件权限问题）：设置环境变量 `DH_DISABLE_FILE_LOG=1`
+
 如果你需要在开发机使用 **MSVC**（`cl.exe`）编译 C++ 算法：
 
 - 使用脚本启动（会调用 `vcvars64.bat`）：
@@ -311,16 +321,20 @@ Manifest 类型定义：`src/DH.Extensibility/PluginManifest.cs`
 
 当前加载器的处理方式：
 
-- 插件加载上下文会**强制共享宿主的 `DH.Extensibility`**，确保类型一致。
+- 插件加载上下文会**强制共享宿主的一组关键程序集**，确保类型一致且避免“插件自带旧 DLL 覆盖宿主”：
+  - `DH.Extensibility`（插件契约层）
+  - `DH.Contracts`（跨模块契约）
+  - `NewAvalonia`、`AlgorithmModule`（设计器/UI 运行时核心）
 - 仍建议：插件开发时只通过项目引用 `DH.Extensibility`，不要复制/私自改动其契约。
 
 #### Avalonia / UI 依赖的现实约束
 
 插件如果要提供 Avalonia 控件视图，几乎必然依赖 Avalonia 相关程序集。
 
-- 当前妥协：插件可以把 UI 依赖打包在插件目录里，做到“插件自包含”。
-- 风险：如果宿主与插件的 Avalonia 版本不一致，可能出现运行时类型冲突。
-  - 当前约定：插件与宿主使用同一套依赖版本（以仓库版本为准）。
+- 当前策略：
+  - **Avalonia.* 依赖尽量由宿主统一提供**（避免同名程序集在不同 ALC 中造成类型冲突）。
+  - 插件包中**禁止携带**宿主共享的核心 UI/契约程序集（见下文“zip 内容约定”）。
+  - 仍需保证：插件与宿主使用同一套依赖版本（以仓库版本为准）。
 
 ### 5) 插件打包方法（zip / 目录）
 
@@ -333,10 +347,10 @@ Manifest 类型定义：`src/DH.Extensibility/PluginManifest.cs`
 - `src/DH.SamplePlugin/DH.SamplePlugin.csproj`
 - `src/DH.GuiDesignerPlugin/DH.GuiDesignerPlugin.csproj`
 
-命令：
+命令（推荐用于安装包/正式环境）：
 
 ```powershell
-pwsh -File build/scripts/package-plugins.ps1 -Configuration Debug
+pwsh -File build/scripts/package-plugins.ps1 -Configuration Release
 ```
 
 输出示例：
@@ -353,10 +367,29 @@ pwsh -File build/scripts/package-plugins.ps1 -Configuration Debug
 3) **把插件输出目录中的依赖 DLL 一并拷贝进去**（减少“安装后找不到依赖”）
 4) `Compress-Archive` 生成 zip
 
-目前策略是“插件自包含”（除了宿主共享的契约层）：
+目前策略是“尽量自包含，但核心契约/UI 必须与宿主共享”：
 
-- 插件包里可以包含 `NewAvalonia.dll` 这类 UI 依赖
-- 插件包里即使包含 `DH.Extensibility.dll`，加载时也会优先使用宿主版本（避免类型不一致）
+- 插件包里**不要**包含下列 DLL（打包脚本也会自动排除）：
+  - `DH.Extensibility.dll`
+  - `DH.Contracts.dll`
+  - `NewAvalonia.dll`
+  - `AlgorithmModule.dll`
+- 这些 DLL 会由宿主（默认 ALC）统一提供；插件加载时也会强制共享宿主版本。
+
+#### Debug/Release 的一个坑（必须知道）
+
+安装包一般来自 **Release publish**，而 Avalonia 的 `Avalonia.Diagnostics` 通常只在 Debug 输出中存在（Release 会被裁剪）。
+
+- 如果你把 **Debug 构建**出来的设计器相关 DLL（例如 `NewAvalonia.dll`）打进插件包，然后把插件装到 **Release 安装版**：
+  - 运行时可能会出现：`Could not load file or assembly 'Avalonia.Diagnostics'`
+
+规避方式（当前已落地）：
+
+- 正式分发/安装版场景：用 `-Configuration Release` 打包插件（脚本默认也是 Release）。
+- Release 的宿主/UI 侧已关闭“自动 Attach DevTools”，不会再因为缺少 `Avalonia.Diagnostics.dll` 而在打开某些窗口时崩溃。
+- 插件侧：打包脚本会避免把宿主共享 DLL（`NewAvalonia`/`AlgorithmModule` 等）塞进插件包，加载器也会强制共享宿主版本，避免“旧插件自带旧 UI DLL 覆盖宿主”导致的崩溃。
+
+升级提示：如果你曾经安装过旧版插件（目录内残留了旧 DLL），建议在安装新 zip 前先卸载/删除该插件目录，再重新安装。
 
 #### 安装/卸载规则
 
@@ -376,7 +409,7 @@ pwsh -File build/scripts/package-plugins.ps1 -Configuration Debug
 1) **ALC 隔离 vs 共享程序集**
    - 目标：插件可卸载、依赖隔离
    - 代价：同名程序集在不同 ALC 会导致类型不一致
-   - 妥协：只强制共享 `DH.Extensibility`（契约层），其余依赖保持插件自包含
+  - 妥协：强制共享一组关键程序集（`DH.Extensibility`/`DH.Contracts`/`NewAvalonia`/`AlgorithmModule`），其余依赖尽量保持插件自包含
 
 2) **自包含插件 vs 版本冲突风险**
    - 自包含让安装更省心（不靠宿主“顺便带着”的 DLL）
@@ -544,6 +577,25 @@ extern "C" __declspec(dllexport) int process(double* input, int length, double* 
 - 生成自包含发布目录：
   - `pwsh -File build/scripts/publish-windows.ps1 -Configuration Release -Runtime win-x64 -OutDir dist/windows`
 
+#### Windows 7（实验性）
+
+本项目基于 .NET 8。**Windows 7 不在 .NET 8 官方支持范围内**。
+
+如果你使用 VxKex 等兼容层强行运行，可能会遇到类似报错：
+
+- `Could not load ICU data. UErrorCode: 2`
+
+这通常意味着运行时在初始化全球化（Globalization）时需要 ICU 数据，但在目标环境中无法加载。
+
+一个“能跑起来优先”的规避方式是启用 Invariant Globalization（会牺牲部分区域性/排序/格式化能力）：
+
+- `pwsh -File build/scripts/publish-windows.ps1 -Configuration Release -Runtime win-x64 -OutDir dist/windows7 -Win7Compat`
+
+说明：
+
+- 这只是尽量绕开 ICU 的第一关；Win7 上后续仍可能遇到其它 API/系统组件缺失问题。
+- 如果你需要正式支持 Win7，请考虑整体降级到受支持的运行时/框架（需要单独评估 Avalonia/.NET 版本兼容性）。
+
 可选：把 MinGW-w64 工具链一并复制到发布目录（供最终用户 C++ 编译使用）：
 
 - `pwsh -File build/scripts/publish-windows.ps1 -Configuration Release -Runtime win-x64 -OutDir dist/windows -ToolchainDir "D:\msys64\mingw64\bin"`
@@ -620,7 +672,11 @@ dist/windows/
 
 ### 一键打包（双击）
 
-- 双击 `build/build-installer.cmd`
+- Win11/Win10（正常发布链路）：双击 `build/build-installer.cmd`
+- Win7（实验性/兼容性尝试）：双击 `build/build-installer-win7.cmd`
+  - 会 publish 到 `dist/windows7` 并启用 `-Win7Compat`（`InvariantGlobalization=true`），安装包默认输出为 `dist/DH-Setup-win7.exe`
+
+说明：该脚本会默认按 Release 配置 publish 并打包 Inno Setup 安装包（除非你手动改脚本参数）。
 
 行为：
 

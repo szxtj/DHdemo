@@ -1,18 +1,27 @@
 using Avalonia;
 using Avalonia.ReactiveUI;
 using Avalonia.Media;
+using System.Diagnostics;
+using System.IO;
 using System.Text;
 using System;
+using System.Threading.Tasks;
 
 namespace DH.Client.App;
 
 public static class Program
 {
+    private static StreamWriter? _logWriter;
+
     public static void Main(string[] args)
     {
-        // 统一控制台编码为 UTF-8，确保日志与提示在 Linux 终端不乱码
-        Console.OutputEncoding = Encoding.UTF8;
-        Console.InputEncoding = Encoding.UTF8;
+        SetupFileLogging();
+
+        // 统一控制台编码为 UTF-8。
+        // 注意：Release 下是 WinExe（无控制台句柄），这里可能会抛异常，因此需要保护。
+        try { Console.OutputEncoding = Encoding.UTF8; } catch { }
+        try { Console.InputEncoding = Encoding.UTF8; } catch { }
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
@@ -35,4 +44,97 @@ public static class Program
         .WithInterFont()
         .UseReactiveUI()
         .LogToTrace();
+
+    private static void SetupFileLogging()
+    {
+        // Allow opt-out if needed (e.g., for tests)
+        if (string.Equals(Environment.GetEnvironmentVariable("DH_DISABLE_FILE_LOG"), "1", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var logDir = Path.Combine(localAppData, "DH", "logs");
+            Directory.CreateDirectory(logDir);
+
+            var logPath = Path.Combine(logDir, $"dh-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+            var stream = new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+            _logWriter = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
+            {
+                AutoFlush = true
+            };
+
+            var originalOut = Console.Out;
+            var originalErr = Console.Error;
+
+            // In Debug we tee to console + file; in Release the console may not exist.
+#if DEBUG
+            Console.SetOut(new TeeTextWriter(originalOut, _logWriter));
+            Console.SetError(new TeeTextWriter(originalErr, _logWriter));
+#else
+            Console.SetOut(_logWriter);
+            Console.SetError(_logWriter);
+#endif
+
+            Trace.Listeners.Add(new TextWriterTraceListener(_logWriter));
+            Trace.AutoFlush = true;
+
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                try { Console.Error.WriteLine("[Fatal] UnhandledException: " + e.ExceptionObject); } catch { }
+            };
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                try { Console.Error.WriteLine("[Fatal] UnobservedTaskException: " + e.Exception); } catch { }
+            };
+            AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+            {
+                try { _logWriter?.Flush(); } catch { }
+            };
+
+            Console.WriteLine($"[Log] File logging enabled: {logPath}");
+        }
+        catch
+        {
+            // Never fail app startup due to logging.
+        }
+    }
+
+    private sealed class TeeTextWriter : TextWriter
+    {
+        private readonly TextWriter _a;
+        private readonly TextWriter _b;
+
+        public TeeTextWriter(TextWriter a, TextWriter b)
+        {
+            _a = a;
+            _b = b;
+        }
+
+        public override Encoding Encoding => _b.Encoding;
+
+        public override void Write(char value)
+        {
+            _a.Write(value);
+            _b.Write(value);
+        }
+
+        public override void Write(string? value)
+        {
+            _a.Write(value);
+            _b.Write(value);
+        }
+
+        public override void WriteLine(string? value)
+        {
+            _a.WriteLine(value);
+            _b.WriteLine(value);
+        }
+
+        public override void Flush()
+        {
+            _a.Flush();
+            _b.Flush();
+        }
+    }
 }

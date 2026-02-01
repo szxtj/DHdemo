@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
   [ValidateSet('Debug','Release')]
-  [string]$Configuration = 'Debug',
+  # 默认用 Release：与安装包/发布输出一致，避免 Debug 版依赖 Avalonia.Diagnostics 导致目标机崩溃
+  [string]$Configuration = 'Release',
 
   [string]$Framework = 'net8.0',
 
@@ -79,10 +80,36 @@ foreach ($projRel in $PluginProjects) {
     $pdb = [IO.Path]::ChangeExtension($dllPath, '.pdb')
     if (Test-Path $pdb) { Copy-Item -Force $pdb $tempPluginDir }
 
-    # Copy all plugin dependencies (excluding system/Avalonia assemblies)
+    # Copy plugin dependencies.
+    # Notes:
+    # - We intentionally do NOT include Avalonia.* by default to avoid type-identity conflicts
+    #   (host and plugin must share Avalonia assemblies).
+    # - However Debug builds may reference Avalonia.Diagnostics; if you package Debug plugin
+    #   and install into a Release host that trims Avalonia.Diagnostics, it can crash.
+    #   For Debug packages we include Avalonia.Diagnostics / Avalonia.Remote.* if present.
+
     $allDlls = Get-ChildItem -Path $outDir -Filter '*.dll' | Where-Object {
       $_.Name -notmatch '^(System\.|Microsoft\.|Avalonia\.|netstandard|mscorlib)'
     }
+
+    # Do not package assemblies that are intentionally shared from the host's default ALC.
+    # Packaging these can cause stale copies to be loaded and lead to runtime failures.
+    $allDlls = $allDlls | Where-Object {
+      $_.Name -notin @(
+        'DH.Extensibility.dll',
+        'DH.Contracts.dll',
+        'NewAvalonia.dll',
+        'AlgorithmModule.dll'
+      )
+    }
+
+    if ($Configuration -eq 'Debug') {
+      Write-Warning "Packaging Debug plugins. Ensure host has matching Avalonia version; including Avalonia.Diagnostics/Remote.* if present."
+      $allDlls += Get-ChildItem -Path $outDir -Filter 'Avalonia.Diagnostics*.dll' -ErrorAction SilentlyContinue
+      $allDlls += Get-ChildItem -Path $outDir -Filter 'Avalonia.Remote.*.dll' -ErrorAction SilentlyContinue
+    }
+
+    $allDlls = $allDlls | Sort-Object -Property FullName -Unique
     foreach ($dll in $allDlls) {
       if ($dll.FullName -ne $dllPath) {
         Copy-Item -Force $dll.FullName $tempPluginDir

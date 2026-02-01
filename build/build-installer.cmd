@@ -15,13 +15,13 @@ if not exist "%SCRIPT%" (
 set TOOLCHAIN=
 if exist "%~dp0..\dist\windows\Toolchains\mingw64\bin\g++.exe" (
   echo Using existing bundled toolchain in dist\windows
-  pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -UseExistingToolchain
+  pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -Configuration Release -UseExistingToolchain
   exit /b %ERRORLEVEL%
 )
 
 if exist "D:\msys64\mingw64\bin\g++.exe" (
   echo Using MSYS2 toolchain: D:\msys64\mingw64\bin
-  pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -ToolchainDir "D:\msys64\mingw64\bin"
+  pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -Configuration Release -ToolchainDir "D:\msys64\mingw64\bin"
   exit /b %ERRORLEVEL%
 )
 

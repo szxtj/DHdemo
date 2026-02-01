@@ -681,7 +681,7 @@ dist/windows/
 
 ## 常用入口速查
 
-- 运行：`dotnet run --project DH.AppHost.csproj`
+- 运行：`dotnet run`
 - 发布：`pwsh -File build/scripts/publish-windows.ps1 -Configuration Release -Runtime win-x64 -OutDir dist/windows`
 - 打安装包：`pwsh -File build/scripts/build-inno-installer.ps1 -UseExistingToolchain`
 - 一键打包：双击 `build/build-installer.cmd`

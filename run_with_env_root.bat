@@ -33,7 +33,7 @@ REM 需要時可解開下一行對整個解決方案進行乾淨構建
 REM dotnet clean DH.sln
 
 REM 啟動主應用 (DH.AppHost)；透傳附加參數
-dotnet run --project DH.AppHost.csproj %*
+dotnet run --project DH.AppHost\DH.AppHost.csproj %*
 if errorlevel 1 goto :run_failed
 
 goto :end

@@ -32,7 +32,7 @@ Write-Host "RID:      $Runtime"
 New-Item -ItemType Directory -Force -Path $outPath | Out-Null
 
 # Publish the single-entry host (which calls DH.Client.App.Program.Main)
-$proj = Join-Path $repoRoot 'DH.AppHost.csproj'
+$proj = Join-Path $repoRoot 'DH.AppHost\DH.AppHost.csproj'
 
 $publishArgs = @(
   'publish', $proj,

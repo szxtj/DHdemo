@@ -30,9 +30,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DH.Contracts\DH.Contracts.csproj" />
-    <ProjectReference Include="..\DH.Display\DH.Display.csproj" />
-    <ProjectReference Include="..\DH.Configmanage\DH.Configmanage.csproj" />
-    <ProjectReference Include="..\DH.Driver\DH.Driver.csproj" />
     <ProjectReference Include="..\DH.UI\NewAvalonia.csproj" />
     <ProjectReference Include="..\DH.PluginHost\DH.PluginHost.csproj" />
   </ItemGroup>

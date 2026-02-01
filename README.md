@@ -51,8 +51,15 @@ DH 是一个基于 .NET 8 + Avalonia 的 Windows 桌面应用解决方案，核�
 
 推荐启动入口：`DH.AppHost`（它会直接调用 `DH.Client.App.Program.Main`）。
 
-- 命令行：
-  - `dotnet run --project DH.AppHost.csproj`
+#### 方式 1：使用便捷脚本（推荐）
+```powershell
+.\run.ps1
+```
+
+#### 方式 2：命令行直接运行
+```powershell
+dotnet run --project DH.AppHost
+```
 
 如果你需要在开发机使用 **MSVC**（`cl.exe`）编译 C++ 算法：
 
@@ -67,13 +74,16 @@ DH 是一个基于 .NET 8 + Avalonia 的 Windows 桌面应用解决方案，核�
 
 解决方案文件：`DH.sln`
 
-核心项目（节选）：
+核心项目：
 
-- `DH.AppHost`：发布/运行入口（最终用户启动 exe）
-- `DH.Client.App`：Avalonia 客户端（主 UI）
-- `DH.UI`（`NewAvalonia.csproj`）：拖拽/组态设计器与 FlowEditor（包含运行时编译能力实现）
-- `DH.Driver` / `DH.Datamanage` / `DH.Display` / `DH.Contracts`：驱动、数据管理与显示层
-- `DH.Extensibility` / `DH.PluginHost` / `DH.SamplePlugin`：扩展与插件系统
+- **DH.AppHost**：发布/运行入口（最终用户启动 exe）
+- **DH.Client.App**：Avalonia 客户端（主 UI，基于插件架构的工作台窗口）
+- **DH.UI**（`NewAvalonia.csproj`）：拖拽/组态设计器与 FlowEditor（包含运行时编译能力实现）
+- **DH.Contracts**：跨模块契约（共享接口定义）
+- **DH.Extensibility**：插件扩展 API（IPlugin 接口、贡献点定义）
+- **DH.PluginHost**：插件加载器（shadow-copy、生命周期管理）
+- **DH.SamplePlugin**：示例插件（演示插件开发规范）
+- **DH.GuiDesignerPlugin**：GUI 设计器插件（将设计器功能封装为插件）
 
 仓库里还有：
 
@@ -81,6 +91,7 @@ DH 是一个基于 .NET 8 + Avalonia 的 Windows 桌面应用解决方案，核�
 - `build/`：发布与安装包脚本
 - `installer/`：Inno Setup 脚本
 - `samples/`、`tools/`：验证/工具项目（不影响主程序发布链路）
+- `pkgs/`：插件打包输出目录
 
 ---
 
@@ -159,10 +170,41 @@ DH 是一个基于 .NET 8 + Avalonia 的 Windows 桌面应用解决方案，核�
 
 ### 插件（PluginHost）
 
+DH 采用“宿主 + 插件”的方式来组织功能：主程序提供稳定的工作台（Workbench）与基础服务，功能模块通过插件贡献 View/Command。
+
+核心组件：
+
+- **插件 API（契约层）**：`DH.Extensibility`
+  - `IPlugin`：插件入口接口（Register + Start/Stop 生命周期）
+  - `ViewContribution` / `CommandContribution`：插件向宿主“贡献”的能力
+- **插件加载器**：`DH.PluginHost`
+  - 扫描插件目录、读取 `plugin.json`、shadow-copy、AssemblyLoadContext 隔离加载
+- **客户端工作台**：`DH.Client.App`
+  - UI 提供“视图列表/打开视图/插件管理”等入口（见 `WorkbenchWindowViewModel`）
+
+插件根目录与 shadow-copy：
+
+- 默认插件目录：`<AppBaseDir>/Plugins`
+- 每个插件一个目录：`Plugins/<pluginId>/...`
+- 为了避免 Windows 锁文件导致无法卸载/覆盖升级，插件会被复制到：
+  - `Plugins/.shadow/<id>/<version>/<nonce>/...`
+  - 实际加载发生在 shadow 目录
+
+AssemblyLoadContext（ALC）与“类型一致性”（非常重要）：
+
+- 插件在独立 ALC 中加载，用于隔离依赖、支持卸载、避免污染默认加载上下文。
+- 代价是：**同名同版本的程序集，只要来自不同 ALC，也会被视为不同类型身份**。
+  - 最典型问题是：插件里自带了一份 `DH.Extensibility.dll`，宿主也有一份；
+    即使接口名字一样，`typeof(IPlugin)` 的判断也会失败。
+- 当前实现采取的妥协：
+  - **让插件与宿主共享 `DH.Extensibility` 程序集**（由宿主默认上下文提供），确保 `IPlugin`/贡献点类型身份一致。
+  - 其余依赖仍由插件目录解析并加载，保持插件自包含。
+
 仓库内提供插件打包脚本：
 
 - `build/scripts/package-plugins.ps1`
   - 读取每个插件项目旁边的 `plugin.json`
+  - 自动打包插件 DLL + 依赖 DLL（见下文“打包方法”）
   - 输出 `<id>-<version>.zip` 到 `pkgs/`
 
 ---
@@ -171,16 +213,30 @@ DH 是一个基于 .NET 8 + Avalonia 的 Windows 桌面应用解决方案，核�
 
 ## 插件开发与打包
 
-### 插件目录与加载规则
+本节给“接力开发”一个可直接照抄的插件规范：你可以把它理解为 DH 的“插件契约 + 工程约定 + 打包约定”。
 
-- 客户端默认插件根目录：`<AppBaseDir>/Plugins`
-  - 运行时路径来自 `AppContext.BaseDirectory`（见 `WorkbenchWindowViewModel`）
-- 每个插件是一个独立文件夹：`Plugins/<pluginId>/...`
-- 插件文件夹内必须包含：`plugin.json`
-- 插件加载采用 **shadow-copy**：会复制到 `Plugins/.shadow/<id>/<version>/<nonce>/...` 再加载
-  - 目的：避免 Windows 锁住已安装的 dll，便于卸载/覆盖升级
+### 1) 插件由什么构成
 
-### plugin.json 规范（当前代码实现）
+一个可安装插件本质是一份目录（或 zip），内容最少包含：
+
+- `plugin.json`：插件清单（id/version/入口类型等）
+- `*.dll`：至少包含入口程序集（`entryAssembly`），以及其运行时依赖
+
+推荐插件目录结构（安装后的样子）：
+
+```
+Plugins/
+  DH.GuiDesignerPlugin/
+    plugin.json
+    DH.GuiDesignerPlugin.dll
+    NewAvalonia.dll
+    AlgorithmModule.dll
+    ...（其他依赖）
+```
+
+注意：插件加载会先 shadow-copy 到 `Plugins/.shadow/...`，因此插件目录里的文件不会被直接锁定。
+
+### 2) plugin.json 规范（当前实现）
 
 Manifest 类型定义：`src/DH.Extensibility/PluginManifest.cs`
 
@@ -198,31 +254,142 @@ Manifest 类型定义：`src/DH.Extensibility/PluginManifest.cs`
 
 字段含义：
 
-- `id`：插件唯一 ID；安装目录就是 `Plugins/<id>/`
-- `name`：展示名称
-- `version`：用于 shadow-cache 分层与显示
-- `entryAssembly`：入口程序集文件名（相对插件目录）
-- `entryType`：入口类型全名（必须实现 `DH.Extensibility.IPlugin`，且有无参构造）
+- `id`
+  - 插件唯一 ID（强约束：必须全局唯一）
+  - 安装目录就是 `Plugins/<id>/`
+  - 建议：稳定不变（升级也别改），否则会被宿主当作“新插件”
+- `name`
+  - UI 展示名称
+- `version`
+  - 用于展示 + shadow-cache 分层
+  - 建议：语义化版本（SemVer），与打包文件名保持一致
+- `entryAssembly`
+  - 入口程序集文件名（相对插件目录）
+- `entryType`
+  - 入口类型全名
+  - 必须实现 `DH.Extensibility.IPlugin`
+  - 必须有无参构造（当前用 `Activator.CreateInstance`）
 
-### 插件代码结构（最小实践）
+### 3) 插件入口开发规范（IPlugin）
 
-参考：`src/DH.SamplePlugin/`。
+参考：`src/DH.SamplePlugin/`、`src/DH.GuiDesignerPlugin/`。
 
-插件入口需要：
+#### Register：只做“声明/注册”，不要做“重活”
 
-- `Register(PluginRegistry registry)`：注册 View/Command
-- `StartAsync(...) / StopAsync(...)`：生命周期
+- `Register(IPluginRegistration registration)` 用于注册贡献点：
+  - `AddView(new ViewContribution(...))`
+  - `AddCommand(new CommandContribution(...))`
+- 建议：Register 里只做**轻量的对象创建**（例如提供 `CreateView` 工厂），不要：
+  - 访问磁盘/网络
+  - 初始化大对象（GPU/数据库/线程）
+  - 阻塞 UI
 
-### 插件安装/卸载（目录与 zip）
+原因：宿主加载插件时会调用 Register 来收集视图列表；Register 过重会直接拖慢启动。
+
+#### StartAsync / StopAsync：真正的生命周期
+
+- `StartAsync`：需要后台任务/资源时在这里启动
+- `StopAsync`：清理资源（定时器、线程、文件句柄等）
+- 要求：可重复加载/卸载（插件升级/重载会发生）
+
+#### UI 线程与依赖注入
+
+- View 的创建通常发生在 UI 线程；不要在 View 构造里做耗时工作。
+- `IPluginContext.Services` 提供宿主注册的服务（若未来引入更多 DI，这里是扩展点）。
+
+### 4) 依赖与版本约束（必须读）
+
+#### 为什么“接口明明实现了”却提示不实现 IPlugin？
+
+这通常不是代码没实现，而是 **程序集身份不一致**：
+
+- 插件在独立 AssemblyLoadContext 中加载。
+- 如果插件目录里也带了一份 `DH.Extensibility.dll`，那么：
+  - 插件入口类型实现的是“插件那份”的 `IPlugin`
+  - 宿主检查的是“宿主那份”的 `IPlugin`
+  - 结果就是 `typeof(IPlugin).IsAssignableFrom(type)` 为 false
+
+当前加载器的处理方式：
+
+- 插件加载上下文会**强制共享宿主的 `DH.Extensibility`**，确保类型一致。
+- 仍建议：插件开发时只通过项目引用 `DH.Extensibility`，不要复制/私自改动其契约。
+
+#### Avalonia / UI 依赖的现实约束
+
+插件如果要提供 Avalonia 控件视图，几乎必然依赖 Avalonia 相关程序集。
+
+- 当前妥协：插件可以把 UI 依赖打包在插件目录里，做到“插件自包含”。
+- 风险：如果宿主与插件的 Avalonia 版本不一致，可能出现运行时类型冲突。
+  - 当前约定：插件与宿主使用同一套依赖版本（以仓库版本为准）。
+
+### 5) 插件打包方法（zip / 目录）
+
+#### 打包脚本
+
+使用脚本：`build/scripts/package-plugins.ps1`
+
+默认会把以下插件打包到 `pkgs/`：
+
+- `src/DH.SamplePlugin/DH.SamplePlugin.csproj`
+- `src/DH.GuiDesignerPlugin/DH.GuiDesignerPlugin.csproj`
+
+命令：
+
+```powershell
+pwsh -File build/scripts/package-plugins.ps1 -Configuration Debug
+```
+
+输出示例：
+
+- `pkgs/DH.SamplePlugin-0.1.0.zip`
+- `pkgs/DH.GuiDesignerPlugin-0.1.0.zip`
+
+#### zip 内容约定
+
+打包脚本会：
+
+1) `dotnet build` 插件项目
+2) 把 `plugin.json` + 插件入口 DLL 拷贝到临时目录
+3) **把插件输出目录中的依赖 DLL 一并拷贝进去**（减少“安装后找不到依赖”）
+4) `Compress-Archive` 生成 zip
+
+目前策略是“插件自包含”（除了宿主共享的契约层）：
+
+- 插件包里可以包含 `NewAvalonia.dll` 这类 UI 依赖
+- 插件包里即使包含 `DH.Extensibility.dll`，加载时也会优先使用宿主版本（避免类型不一致）
+
+#### 安装/卸载规则
 
 实现位置：`src/DH.PluginHost/PluginManager.cs`
 
-- 从目录安装：要求 `sourceDir` 根下就是 `plugin.json`
+- 从目录安装：要求目录根下就是 `plugin.json`
 - 从 zip 安装：支持两种布局
   - `plugin.json` 在 zip 根目录
   - zip 根只有一个顶层文件夹，且该文件夹内有 `plugin.json`
 
-提示：插件升级/覆盖时，尽量先在 UI 中停止/卸载，避免业务层仍在引用旧对象。
+建议：插件升级/覆盖时，尽量在 UI 中先停止/卸载再安装新版本。
+
+### 6) 当前的权衡与妥协（为什么这么做）
+
+为了“能用、可迭代、可卸载”，当前插件系统做了几项明确取舍：
+
+1) **ALC 隔离 vs 共享程序集**
+   - 目标：插件可卸载、依赖隔离
+   - 代价：同名程序集在不同 ALC 会导致类型不一致
+   - 妥协：只强制共享 `DH.Extensibility`（契约层），其余依赖保持插件自包含
+
+2) **自包含插件 vs 版本冲突风险**
+   - 自包含让安装更省心（不靠宿主“顺便带着”的 DLL）
+   - 代价是插件包体积更大，并且需要与宿主依赖版本保持一致（尤其 Avalonia）
+
+3) **Manifest 简单 vs 能力有限**
+   - `plugin.json` 目前只做最基础的入口描述
+   - 暂时没有：依赖版本声明、最小宿主版本、权限/沙箱等更复杂机制
+
+4) **安全与信任模型**
+   - 插件本质是可执行代码（.NET 程序集），当前没有沙箱隔离
+   - 默认假设：插件来自可信来源（内部/受控分发）
+   - 若要面向不可信第三方，后续需要引入签名/白名单/权限等机制
 
 ---
 
@@ -234,7 +401,7 @@ Manifest 类型定义：`src/DH.Extensibility/PluginManifest.cs`
 
 开发时常见两种运行方式：
 
-- 正常运行主程序（推荐）：`dotnet run --project DH.AppHost.csproj`
+- 正常运行主程序（推荐）：`dotnet run --project DH.AppHost`
 - 仅单独运行设计器（调试 UI/FlowEditor 时使用）：打开 `src/DH.UI/NewAvalonia.csproj` 并运行（或 `dotnet run --project src/DH.UI/NewAvalonia.csproj`）
 
 如果你在开发机希望使用 MSVC（`cl.exe`）进行 C++ 编译：

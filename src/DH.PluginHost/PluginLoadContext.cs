@@ -15,6 +15,12 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
+        // Share DH.Extensibility from the host application to ensure type identity
+        if (assemblyName.Name == "DH.Extensibility")
+        {
+            return null; // Return null to use the default context's assembly
+        }
+
         var path = _resolver.ResolveAssemblyToPath(assemblyName);
         if (path is null)
             return null;

@@ -18,7 +18,6 @@ namespace DH.Client.App.ViewModels;
 
 public sealed partial class WorkbenchWindowViewModel : ObservableObject
 {
-    private static bool EnableLegacyWindow { get; set; } = true;
     private const double PluginPanelExpandedWidth = 320;
 
     public ObservableCollection<PluginItemVm> Plugins { get; } = new();
@@ -37,7 +36,6 @@ public sealed partial class WorkbenchWindowViewModel : ObservableObject
 
     public IRelayCommand ReloadPluginsCommand { get; }
     public IRelayCommand OpenSelectedViewCommand { get; }
-    public IRelayCommand OpenLegacyMainWindowCommand { get; }
     public IRelayCommand ExitCommand { get; }
     public IRelayCommand TogglePluginPanelCommand { get; }
 
@@ -66,7 +64,6 @@ public sealed partial class WorkbenchWindowViewModel : ObservableObject
 
         ReloadPluginsCommand = new AsyncRelayCommand(ReloadPluginsAsync);
         OpenSelectedViewCommand = new RelayCommand(OpenSelectedView, () => SelectedView is not null);
-        OpenLegacyMainWindowCommand = new RelayCommand(OpenLegacyMainWindow);
         ExitCommand = new RelayCommand(Exit);
         TogglePluginPanelCommand = new RelayCommand(() => IsPluginPanelVisible = !IsPluginPanelVisible);
 
@@ -321,21 +318,6 @@ public sealed partial class WorkbenchWindowViewModel : ObservableObject
         var tab = new TabVm(SelectedView.Key, SelectedView.Title, control);
         OpenTabs.Add(tab);
         SelectedTab = tab;
-    }
-
-    private void OpenLegacyMainWindow()
-    {
-        if (!EnableLegacyWindow)
-        {
-            StatusText = "Legacy window is disabled in this POC.";
-            return;
-        }
-
-        var win = new DH.Client.App.Views.MainWindow
-        {
-            DataContext = new DH.Client.App.ViewModels.MainWindowViewModel()
-        };
-        win.Show();
     }
 
     private void Exit()

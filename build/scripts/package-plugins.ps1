@@ -79,6 +79,18 @@ foreach ($projRel in $PluginProjects) {
     $pdb = [IO.Path]::ChangeExtension($dllPath, '.pdb')
     if (Test-Path $pdb) { Copy-Item -Force $pdb $tempPluginDir }
 
+    # Copy all plugin dependencies (excluding system/Avalonia assemblies)
+    $allDlls = Get-ChildItem -Path $outDir -Filter '*.dll' | Where-Object {
+      $_.Name -notmatch '^(System\.|Microsoft\.|Avalonia\.|netstandard|mscorlib)'
+    }
+    foreach ($dll in $allDlls) {
+      if ($dll.FullName -ne $dllPath) {
+        Copy-Item -Force $dll.FullName $tempPluginDir
+        $depPdb = [IO.Path]::ChangeExtension($dll.FullName, '.pdb')
+        if (Test-Path $depPdb) { Copy-Item -Force $depPdb $tempPluginDir }
+      }
+    }
+
     $zipName = "{0}-{1}.zip" -f $id, $version
     $zipPath = Join-Path $PkgsDir $zipName
     if (Test-Path $zipPath) { Remove-Item -Force $zipPath }

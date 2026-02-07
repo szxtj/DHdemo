@@ -24,6 +24,9 @@ namespace NewAvalonia.FlowEditor
                     Path.Combine(baseDir, "toolchains", "mingw64", "bin"),
                     Path.Combine(baseDir, "ThirdParty", "mingw64", "bin"),
                     Path.Combine(baseDir, "third_party", "mingw64", "bin"),
+                    // Dev environment fallback: search up to project root relative to bin/Debug/net8.0
+                    Path.GetFullPath(Path.Combine(baseDir, "../../../../dist/windows/Toolchains/mingw64/bin")),
+                    Path.GetFullPath(Path.Combine(baseDir, "../../../../dist/windows7/Toolchains/mingw64/bin")),
                 };
                 foreach (var c in candidates)
                 {
@@ -89,7 +92,7 @@ namespace NewAvalonia.FlowEditor
                 // 获取源文件所在目录
                 var sourceDir = Path.GetDirectoryName(cppSourcePath);
                 var sourceFileName = Path.GetFileNameWithoutExtension(cppSourcePath);
-                
+
                 // 创建编译命令（这里假使用g++，实际应用中可能需要检测可用的编译器）
                 var startInfo = new ProcessStartInfo
                 {
@@ -107,12 +110,12 @@ namespace NewAvalonia.FlowEditor
                 using (var process = new Process { StartInfo = startInfo })
                 {
                     process.Start();
-                    
+
                     string output = await process.StandardOutput.ReadToEndAsync();
                     string error = await process.StandardError.ReadToEndAsync();
-                    
+
                     await process.WaitForExitAsync();
-                    
+
                     if (process.ExitCode == 0)
                     {
                         Console.WriteLine("C++代码编译成功!");
@@ -130,6 +133,59 @@ namespace NewAvalonia.FlowEditor
             catch (Exception ex)
             {
                 Console.WriteLine($"编译过程中出现异常: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 编译C++代码为可执行文件 (EXE)
+        /// </summary>
+        /// <param name="cppSourcePath">C++源文件路径</param>
+        /// <param name="outputExePath">输出EXE路径</param>
+        /// <returns>编译是否成功</returns>
+        public static async Task<bool> CompileToExe(string cppSourcePath, string outputExePath)
+        {
+            try
+            {
+                if (!File.Exists(cppSourcePath)) return false;
+
+                var sourceDir = Path.GetDirectoryName(cppSourcePath);
+
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = ResolveCompilerExecutable("g++"),
+                    // 移除 -shared，编译为普通 EXE
+                    Arguments = $"-O2 -m64 -static-libgcc -static-libstdc++ \"{cppSourcePath}\" -o \"{outputExePath}\" -std=c++17",
+                    WorkingDirectory = sourceDir,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                ApplyToolchainEnvironment(startInfo);
+
+                using (var process = new Process { StartInfo = startInfo })
+                {
+                    process.Start();
+                    string output = await process.StandardOutput.ReadToEndAsync();
+                    string error = await process.StandardError.ReadToEndAsync();
+                    await process.WaitForExitAsync();
+
+                    if (process.ExitCode == 0)
+                    {
+                        Console.WriteLine("EXE编译成功!");
+                        return true;
+                    }
+                    else
+                    {
+                        Console.WriteLine($"EXE编译失败: {error}");
+                        return false;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"EXE编译异常: {ex.Message}");
                 return false;
             }
         }
@@ -154,7 +210,7 @@ namespace NewAvalonia.FlowEditor
                 // 获取源文件所在目录
                 var sourceDir = Path.GetDirectoryName(cppSourcePath);
                 var sourceFileName = Path.GetFileNameWithoutExtension(cppSourcePath);
-                
+
                 // 使用MSVC编译器编译（需要VS环境）
                 var startInfo = new ProcessStartInfo
                 {
@@ -171,12 +227,12 @@ namespace NewAvalonia.FlowEditor
                 using (var process = new Process { StartInfo = startInfo })
                 {
                     process.Start();
-                    
+
                     string output = await process.StandardOutput.ReadToEndAsync();
                     string error = await process.StandardError.ReadToEndAsync();
-                    
+
                     await process.WaitForExitAsync();
-                    
+
                     if (process.ExitCode == 0 || error.Contains("LINK : warning LNK4044:"))
                     {
                         Console.WriteLine("C++代码编译成功!");
@@ -194,6 +250,76 @@ namespace NewAvalonia.FlowEditor
             catch (Exception ex)
             {
                 Console.WriteLine($"编译过程中出现异常: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 使用Visual Studio编译器编译为EXE
+        /// </summary>
+        public static async Task<bool> CompileToExeWithMSVC(string cppSourcePath, string outputExePath)
+        {
+            try
+            {
+                if (!File.Exists(cppSourcePath)) return false;
+
+                var sourceDir = Path.GetDirectoryName(cppSourcePath);
+
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = ResolveCompilerExecutable("cl"),
+                    // 移除 /LD，编译为普通 EXE
+                    Arguments = $"\"{cppSourcePath}\" /Fe:\"{outputExePath}\" /EHsc /std:c++17 /arch:AVX2",
+                    WorkingDirectory = sourceDir,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                ApplyToolchainEnvironment(startInfo);
+
+                using (var process = new Process { StartInfo = startInfo })
+                {
+                    process.Start();
+                    string output = await process.StandardOutput.ReadToEndAsync();
+                    string error = await process.StandardError.ReadToEndAsync();
+                    await process.WaitForExitAsync();
+
+                    if (process.ExitCode == 0 || error.Contains("LINK : warning LNK4044:"))
+                    {
+                        Console.WriteLine("EXE编译成功!");
+                        return true;
+                    }
+                    else
+                    {
+                        Console.WriteLine($"EXE编译失败: {error}");
+                        return false;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"EXE编译异常: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 自动检测并编译为EXE
+        /// </summary>
+        public static async Task<bool> CompileToExeAuto(string cppSourcePath, string outputExePath)
+        {
+            if (await IsCompilerAvailable("cl"))
+            {
+                return await CompileToExeWithMSVC(cppSourcePath, outputExePath);
+            }
+            else if (await IsCompilerAvailable("g++"))
+            {
+                return await CompileToExe(cppSourcePath, outputExePath);
+            }
+            else
+            {
+                Console.WriteLine("未找到可用的C++编译器");
                 return false;
             }
         }
@@ -237,7 +363,7 @@ namespace NewAvalonia.FlowEditor
                 Console.WriteLine($"正在检测编译器: {compilerName}");
 
                 var compilerExe = ResolveCompilerExecutable(compilerName);
-                
+
                 var startInfo = new ProcessStartInfo
                 {
                     FileName = compilerExe,
@@ -255,11 +381,11 @@ namespace NewAvalonia.FlowEditor
                     string output = await process.StandardOutput.ReadToEndAsync();
                     string error = await process.StandardError.ReadToEndAsync();
                     await process.WaitForExitAsync();
-                    
+
                     Console.WriteLine($"{compilerName} 检测结果 - 退出码: {process.ExitCode}");
                     Console.WriteLine($"{compilerName} 输出: {output}");
                     Console.WriteLine($"{compilerName} 错误: {error}");
-                    
+
                     // 对于 cl 编译器，只要能启动就说明存在
                     if (compilerName == "cl")
                     {

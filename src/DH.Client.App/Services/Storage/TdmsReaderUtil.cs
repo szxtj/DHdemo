@@ -73,10 +73,10 @@ namespace DH.Client.App.Services.Storage
 
             // 检测并解压缩 LZ4 压缩的数据
             result = DecompressIfNeeded(result);
-            
+
             return result;
         }
-        
+
         /// <summary>
         /// 检测并解压缩 LZ4 压缩的数据。
         /// 压缩格式：[原始样本数, 压缩字节数, 压缩数据...] 可能有多批
@@ -84,8 +84,8 @@ namespace DH.Client.App.Services.Storage
         private static double[] DecompressIfNeeded(double[] data)
         {
             if (data == null || data.Length < 3)
-                return data;
-            
+                return data ?? Array.Empty<double>();
+
             // 优先尝试签名格式（推荐）
             var decompressed = new List<double>();
             int offset = 0;

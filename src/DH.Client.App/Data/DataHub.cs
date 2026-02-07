@@ -12,8 +12,9 @@ namespace DH.Client.App.Data
         private readonly DataBus _dataBus;
         private readonly ConcurrentDictionary<int, List<Action<IReadOnlyList<CurvePoint>>>> _subscribers = new();
         private readonly ConcurrentDictionary<int, bool> _activeChannels = new();
-        private CancellationTokenSource _cts;
-        private Task _processingTask;
+        private readonly ConcurrentDictionary<int, Task> _channelTasks = new();
+        private CancellationTokenSource _cts = new();
+        private Task? _processingTask;
         private bool _isRunning;
 
         // 公共属性访问DataBus
@@ -22,7 +23,7 @@ namespace DH.Client.App.Data
         public DataHub(DataBus dataBus)
         {
             _dataBus = dataBus ?? throw new ArgumentNullException(nameof(dataBus));
-            
+
             // 监听数据总线上的通道变化
             _dataBus.ChannelAdded += OnChannelAdded;
             _dataBus.ChannelRemoved += OnChannelRemoved;
@@ -33,7 +34,7 @@ namespace DH.Client.App.Data
         {
             if (_isRunning)
                 return;
-                
+
             _cts = new CancellationTokenSource();
             _processingTask = Task.Run(ProcessingLoop, _cts.Token);
             _isRunning = true;
@@ -43,7 +44,7 @@ namespace DH.Client.App.Data
         {
             if (!_isRunning)
                 return;
-                
+
             _cts?.Cancel();
             _processingTask?.Wait(1000);
             _isRunning = false;
@@ -53,12 +54,12 @@ namespace DH.Client.App.Data
         public void Subscribe(int channelId, Action<IReadOnlyList<CurvePoint>> callback)
         {
             var subscribers = _subscribers.GetOrAdd(channelId, _ => new List<Action<IReadOnlyList<CurvePoint>>>());
-            
+
             lock (subscribers)
             {
                 subscribers.Add(callback);
             }
-            
+
             // 激活通道
             _activeChannels[channelId] = true;
         }
@@ -71,7 +72,7 @@ namespace DH.Client.App.Data
                 lock (subscribers)
                 {
                     subscribers.Remove(callback);
-                    
+
                     // 如果没有订阅者，则停用通道
                     if (subscribers.Count == 0)
                     {
@@ -85,7 +86,7 @@ namespace DH.Client.App.Data
         public IReadOnlyList<int> GetActiveChannels()
         {
             var activeChannels = new List<int>();
-            
+
             foreach (var channel in _activeChannels)
             {
                 if (channel.Value)
@@ -93,7 +94,7 @@ namespace DH.Client.App.Data
                     activeChannels.Add(channel.Key);
                 }
             }
-            
+
             return activeChannels;
         }
 
@@ -101,7 +102,7 @@ namespace DH.Client.App.Data
         private async Task ProcessingLoop()
         {
             var token = _cts.Token;
-            
+
             try
             {
                 while (!token.IsCancellationRequested)
@@ -111,11 +112,11 @@ namespace DH.Client.App.Data
                     {
                         // 获取最新数据
                         var data = _dataBus.GetLatestData(channelId);
-                        
+
                         // 通知所有订阅者
                         NotifySubscribers(channelId, data);
                     }
-                    
+
                     // 短暂休眠，避免CPU占用过高
                     await Task.Delay(10, token);
                 }
@@ -153,21 +154,21 @@ namespace DH.Client.App.Data
         }
 
         // 通道添加事件处理
-        private void OnChannelAdded(object sender, int channelId)
+        private void OnChannelAdded(object? sender, int channelId)
         {
             // 默认不激活
             _activeChannels[channelId] = false;
         }
 
         // 通道移除事件处理
-        private void OnChannelRemoved(object sender, int channelId)
+        private void OnChannelRemoved(object? sender, int channelId)
         {
             _activeChannels.TryRemove(channelId, out _);
             _subscribers.TryRemove(channelId, out _);
         }
 
         // 数据更新事件处理
-        private void OnDataUpdated(object sender, DataUpdateEventArgs e)
+        private void OnDataUpdated(object? sender, DataUpdateEventArgs e)
         {
             // 如果通道活跃，则通知订阅者
             if (_activeChannels.TryGetValue(e.ChannelId, out var isActive) && isActive)

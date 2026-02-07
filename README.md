@@ -52,11 +52,13 @@ DH 是一个基于 .NET 8 + Avalonia 的 Windows 桌面应用解决方案，核�
 推荐启动入口：`DH.AppHost`（它会直接调用 `DH.Client.App.Program.Main`）。
 
 #### 方式 1：使用便捷脚本（推荐）
+
 ```powershell
 .\run.ps1
 ```
 
 #### 方式 2：命令行直接运行
+
 ```powershell
 dotnet run --project DH.AppHost
 ```
@@ -332,7 +334,7 @@ Manifest 类型定义：`src/DH.Extensibility/PluginManifest.cs`
 插件如果要提供 Avalonia 控件视图，几乎必然依赖 Avalonia 相关程序集。
 
 - 当前策略：
-  - **Avalonia.* 依赖尽量由宿主统一提供**（避免同名程序集在不同 ALC 中造成类型冲突）。
+  - **Avalonia.\* 依赖尽量由宿主统一提供**（避免同名程序集在不同 ALC 中造成类型冲突）。
   - 插件包中**禁止携带**宿主共享的核心 UI/契约程序集（见下文“zip 内容约定”）。
   - 仍需保证：插件与宿主使用同一套依赖版本（以仓库版本为准）。
 
@@ -362,10 +364,10 @@ pwsh -File build/scripts/package-plugins.ps1 -Configuration Release
 
 打包脚本会：
 
-1) `dotnet build` 插件项目
-2) 把 `plugin.json` + 插件入口 DLL 拷贝到临时目录
-3) **把插件输出目录中的依赖 DLL 一并拷贝进去**（减少“安装后找不到依赖”）
-4) `Compress-Archive` 生成 zip
+1. `dotnet build` 插件项目
+2. 把 `plugin.json` + 插件入口 DLL 拷贝到临时目录
+3. **把插件输出目录中的依赖 DLL 一并拷贝进去**（减少“安装后找不到依赖”）
+4. `Compress-Archive` 生成 zip
 
 目前策略是“尽量自包含，但核心契约/UI 必须与宿主共享”：
 
@@ -406,20 +408,21 @@ pwsh -File build/scripts/package-plugins.ps1 -Configuration Release
 
 为了“能用、可迭代、可卸载”，当前插件系统做了几项明确取舍：
 
-1) **ALC 隔离 vs 共享程序集**
+1. **ALC 隔离 vs 共享程序集**
    - 目标：插件可卸载、依赖隔离
    - 代价：同名程序集在不同 ALC 会导致类型不一致
-  - 妥协：强制共享一组关键程序集（`DH.Extensibility`/`DH.Contracts`/`NewAvalonia`/`AlgorithmModule`），其余依赖尽量保持插件自包含
 
-2) **自包含插件 vs 版本冲突风险**
+- 妥协：强制共享一组关键程序集（`DH.Extensibility`/`DH.Contracts`/`NewAvalonia`/`AlgorithmModule`），其余依赖尽量保持插件自包含
+
+2. **自包含插件 vs 版本冲突风险**
    - 自包含让安装更省心（不靠宿主“顺便带着”的 DLL）
    - 代价是插件包体积更大，并且需要与宿主依赖版本保持一致（尤其 Avalonia）
 
-3) **Manifest 简单 vs 能力有限**
+3. **Manifest 简单 vs 能力有限**
    - `plugin.json` 目前只做最基础的入口描述
    - 暂时没有：依赖版本声明、最小宿主版本、权限/沙箱等更复杂机制
 
-4) **安全与信任模型**
+4. **安全与信任模型**
    - 插件本质是可执行代码（.NET 程序集），当前没有沙箱隔离
    - 默认假设：插件来自可信来源（内部/受控分发）
    - 若要面向不可信第三方，后续需要引入签名/白名单/权限等机制
@@ -480,23 +483,27 @@ extern "C" {
 
 新增一个 FlowEditor 节点，通常至少要改这几处（按“从数据模型 → UI → 导出器”的顺序）：
 
-1) 定义节点类型与默认参数
+1. 定义节点类型与默认参数
+
 - `src/DH.UI/FlowEditor/FlowModels.cs`
   - `enum NodeType`：新增枚举值
   - `FlowNode` 的默认 `Parameters`：为新节点增加默认参数键（例如 `WindowSize`、`Sigma` 等）
 
-2) 在 UI 中加一个可拖拽模板
+2. 在 UI 中加一个可拖拽模板
+
 - `src/DH.UI/FlowEditor/FlowEditorControl.axaml`：新增节点模板（如 `XXXNodeTemplate`）
 - `src/DH.UI/FlowEditor/FlowEditorControl.axaml.cs`：在初始化里调用：
   - `SetupDraggableNodeTemplate("XXXNodeTemplate", NodeType.YourNewNode)`
 
-3) 让导出器认识这个新节点
+3. 让导出器认识这个新节点
+
 - 多节点导出：`src/DH.UI/FlowEditor/FlowGraphExporter.cs`
   - 在 `switch (node.Type)` 里补上 `case NodeType.YourNewNode:`，输出对应 C++ 代码
 - 单节点导出：`src/DH.UI/FlowEditor/SpecificAlgorithmDllGenerator.cs`
   - 同样在 `switch` 中补齐实现（如果你希望单节点也能一键导出 DLL）
 
-4) （可选）让算法加载器识别你导出的函数名
+4. （可选）让算法加载器识别你导出的函数名
+
 - 如果你导出的函数名不是 `process_signal`，而是自定义：
   - 需要与 `src/DH.UI/Services/AlgorithmProcessor.cs` 的“非托管 DLL 导出函数名探测”逻辑保持一致
 
@@ -514,8 +521,8 @@ extern "C" {
 
 两种常见实现方式：
 
-1) **实现接口**：实现 `AlgorithmModule.IAlgorithm`
-2) **静态方法约定**：提供 `public static double[] Process(double[] input, IDictionary<string, object> parameters)`（或 `Dictionary<string, object>`）
+1. **实现接口**：实现 `AlgorithmModule.IAlgorithm`
+2. **静态方法约定**：提供 `public static double[] Process(double[] input, IDictionary<string, object> parameters)`（或 `Dictionary<string, object>`）
 
 另外也支持 **非托管 DLL（C 风格导出）**：
 
@@ -644,9 +651,9 @@ dist/windows/
 
 默认行为：
 
-1) 先调用 `publish-windows.ps1` 产出 `dist/windows`
-2) 调用 `ISCC.exe` 编译 `installer/DH.iss`
-3) 输出安装包到 `dist/`（默认 `dist/DH-Setup.exe`）
+1. 先调用 `publish-windows.ps1` 产出 `dist/windows`
+2. 调用 `ISCC.exe` 编译 `installer/DH.iss`
+3. 输出安装包到 `dist/`（默认 `dist/DH-Setup.exe`）
 
 常用命令：
 

@@ -13,6 +13,7 @@ public static class Program
 {
     private static StreamWriter? _logWriter;
 
+    [STAThread]
     public static void Main(string[] args)
     {
         SetupFileLogging();
@@ -28,7 +29,8 @@ public static class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
         .UsePlatformDetect()
-        .With(new FontManagerOptions {
+        .With(new FontManagerOptions
+        {
             // 使用系统常见默认字体以避免 GlyphTypeface 创建失败
             DefaultFamilyName = "Segoe UI",
             FontFallbacks = new[] {

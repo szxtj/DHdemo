@@ -13,10 +13,10 @@ namespace DH.Client.App.Data
     {
         private readonly HashSet<int> _onlineChannels;
         private readonly object _lock = new object();
-        
-        public event PropertyChangedEventHandler PropertyChanged;
-        public event EventHandler<OnlineChannelsChangedEventArgs> OnlineChannelsChanged;
-        
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public event EventHandler<OnlineChannelsChangedEventArgs>? OnlineChannelsChanged;
+
         public OnlineChannelManager()
         {
             _onlineChannels = new HashSet<int>();
@@ -33,7 +33,7 @@ namespace DH.Client.App.Data
                 return _onlineChannels.ToArray();
             }
         }
-        
+
         /// <summary>
         /// 检查通道是否在线
         /// </summary>
@@ -62,7 +62,7 @@ namespace DH.Client.App.Data
                     changed = _onlineChannels.Remove(channelId);
                 }
             }
-            
+
             if (changed)
             {
                 OnPropertyChanged();
@@ -86,7 +86,7 @@ namespace DH.Client.App.Data
                     }
                 }
             }
-            
+
             OnPropertyChanged();
             OnlineChannelsChanged?.Invoke(this, new OnlineChannelsChangedEventArgs(GetOnlineChannels()));
         }
@@ -104,20 +104,20 @@ namespace DH.Client.App.Data
                 }
             }
         }
-        
-        protected virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
+
+        protected virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
     }
-    
+
     /// <summary>
     /// 在线通道变更事件参数
     /// </summary>
     public class OnlineChannelsChangedEventArgs : EventArgs
     {
         public int[] OnlineChannels { get; }
-        
+
         public OnlineChannelsChangedEventArgs(int[] onlineChannels)
         {
             OnlineChannels = onlineChannels;

@@ -1,0 +1,7 @@
+{
+  "id": "DH.CppCompilerPlugin",
+  "name": "C++ Compiler",
+  "version": "0.1.0",
+  "entryAssembly": "DH.CppCompilerPlugin.dll",
+  "entryType": "DH.CppCompilerPlugin.CppCompilerPlugin"
+}

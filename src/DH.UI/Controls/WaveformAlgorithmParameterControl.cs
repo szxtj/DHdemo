@@ -17,11 +17,11 @@ namespace NewAvalonia.Controls
         private StackPanel? _parameterPanel;
         private Button? _applyButton;
         private Button? _resetButton;
-        
+
         private RealtimeWaveformProcessor? _processor;
         private Dictionary<string, Control>? _parameterControls;
         private Dictionary<string, object>? _currentParameters;
-        
+
         public event Action<string>? AlgorithmChanged;
         public event Action? ParametersApplied;
 
@@ -80,7 +80,7 @@ namespace NewAvalonia.Controls
                 var parameters = GetParametersFromControls();
                 _processor.SetAlgorithm(algorithmName);
                 _processor.SetAlgorithmParameters(parameters);
-                
+
                 ParametersApplied?.Invoke();
             }
         }
@@ -141,7 +141,7 @@ namespace NewAvalonia.Controls
                     Width = 100,
                     Watermark = intValue.ToString()
                 };
-                
+
                 textBox.TextChanged += (s, e) =>
                 {
                     if (int.TryParse(textBox.Text, out _))
@@ -161,7 +161,7 @@ namespace NewAvalonia.Controls
                     Width = 100,
                     Watermark = doubleValue.ToString("F3")
                 };
-                
+
                 textBox.TextChanged += (s, e) =>
                 {
                     if (double.TryParse(textBox.Text, out _))
@@ -180,7 +180,7 @@ namespace NewAvalonia.Controls
                     Text = paramValue.ToString(),
                     Width = 100
                 };
-                
+
                 control = textBox;
                 _parameterControls![paramName] = textBox;
             }
@@ -204,7 +204,7 @@ namespace NewAvalonia.Controls
 
                     if (control is TextBox textBox)
                     {
-                        if (_currentParameters != null && 
+                        if (_currentParameters != null &&
                             _currentParameters.ContainsKey(paramName))
                         {
                             var originalValue = _currentParameters[paramName];
@@ -223,12 +223,12 @@ namespace NewAvalonia.Controls
                             }
                             else
                             {
-                                parameters[paramName] = textBox.Text;
+                                parameters[paramName] = textBox.Text ?? string.Empty;
                             }
                         }
                         else
                         {
-                            parameters[paramName] = textBox.Text;
+                            parameters[paramName] = textBox.Text ?? string.Empty;
                         }
                     }
                 }

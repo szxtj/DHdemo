@@ -677,21 +677,28 @@ dist/windows/
 
 <a id="oneclick"></a>
 
-### 一键打包（双击）
+### 一键打包（推荐）
 
-- Win11/Win10（正常发布链路）：双击 `build/build-installer.cmd`
-- Win7（实验性/兼容性尝试）：双击 `build/build-installer-win7.cmd`
-  - 会 publish 到 `dist/windows7` 并启用 `-Win7Compat`（`InvariantGlobalization=true`），安装包默认输出为 `dist/DH-Setup-win7.exe`
+- **Windows 11 / 10**（标准发布）：
+  - 双击 `build/build-installer.cmd`
+  - 产出：`dist/DH-Setup.exe`
 
-说明：该脚本会默认按 Release 配置 publish 并打包 Inno Setup 安装包（除非你手动改脚本参数）。
+- **Windows 7**（兼容模式）：
+  - 双击 `build/build-installer-win7.cmd`
+  - 产出：`dist/DH-Setup-win7.exe`
+  - 启用 `-Win7Compat`（`InvariantGlobalization=true`）以规避 ICU 错误。
 
-行为：
+工具链自动检测（脚本会自动寻找 g++.exe）：
 
-- 若已存在 `dist/windows/Toolchains/mingw64/bin/g++.exe`：直接 `-UseExistingToolchain`
-- 否则尝试 MSYS2 默认路径：`D:\msys64\mingw64\bin`
-- 若都没有：提示你传 `-ToolchainDir`
+- 优先检测：`dist/windows/Toolchains/mingw64/bin`（已携带）
+- 其次检测：`D:\mingw64\bin`（推荐安装位置）
+- 再次检测：`D:\msys64\mingw64\bin`（MSYS2 默认位置）
+- 若都未找到，脚本会提示错误。
 
----
+### 插件打包
+
+- 双击 `build/package-plugins.cmd`
+- 产出：`pkgs/*.zip`（包含 SamplePlugin, GuiDesignerPlugin, CppCompilerPlugin）
 
 <a id="troubleshooting"></a>
 
